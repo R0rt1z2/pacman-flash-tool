@@ -1,0 +1,19 @@
+Third-Party Notices
+
+This package includes binaries from Penumbra.
+Project: https://github.com/shomykohai/penumbra
+Authors: shomy and r0rt1z2
+
+Penumbra is licensed under GNU Affero General Public License v3 or later (AGPL-3.0-or-later).
+See the upstream LICENSE file for details.
+
+Part of the code in Penumbra is adapted from mtkclient.
+The adapted mtkclient code is licensed under GNU General Public License v3 or later (GPL-3.0-or-later).
+
+As noted under GPL-3.0 section 13, when GPL-3.0 code is combined with AGPL-3.0 code,
+the combined work must comply with the AGPL-3.0 network interaction terms.
+
+Logo Notice
+
+Logo by @archaeopteryz, all rights reserved.
+Use is allowed only for referencing "Penumbra" or "Antumbra", unless explicit permission has been granted.

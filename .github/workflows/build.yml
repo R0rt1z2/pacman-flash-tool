@@ -1,0 +1,82 @@
+name: Build device packages
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      devices: ${{ steps.find.outputs.devices }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        run: |
+          devices=$(ls -d devices/*/ | xargs -n1 basename | jq -R -s -c 'split("\n") | map(select(. != ""))')
+          echo "devices=$devices" >> "$GITHUB_OUTPUT"
+
+  build-penumbra:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install dependencies
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-x86-64 libudev-dev libglib2.0-dev pkg-config libsystemd-dev libusb-1.0-0-dev
+
+      - name: Clone Penumbra
+        run: git clone https://github.com/shomykohai/penumbra.git penumbra
+
+      - name: Build Penumbra (Linux)
+        working-directory: penumbra
+        run: cargo build --release
+
+      - name: Build Penumbra (Windows)
+        working-directory: penumbra
+        run: cargo build --release --target x86_64-pc-windows-gnu --features serial
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: penumbra-binaries
+          path: |
+            penumbra/target/release/antumbra
+            penumbra/target/x86_64-pc-windows-gnu/release/antumbra.exe
+
+  package:
+    needs: [list, build-penumbra]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        device: ${{ fromJson(needs.list.outputs.devices) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Penumbra binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: penumbra-binaries
+          path: binaries
+
+      - name: Package ${{ matrix.device }}
+        run: |
+          codename="${{ matrix.device }}"
+          mkdir -p pkg/bin
+
+          cp scripts/*.bat scripts/*.sh pkg/
+          chmod 755 pkg/*.sh pkg/*.bat
+          cp README.md THIRD_PARTY_NOTICES.txt pkg/
+
+          find binaries/ -name "antumbra" -not -name "*.exe" -exec cp {} pkg/bin/ \;
+          find binaries/ -name "antumbra.exe" -exec cp {} pkg/bin/ \;
+
+          cp "devices/$codename"/DA_BR_*.bin pkg/bin/DA_MT6886.bin
+          cp "devices/$codename"/auth_sv6_*.auth pkg/bin/auth_sv6.auth
+          cp "devices/$codename"/preloader_*.img pkg/bin/preloader_raw.img 2>/dev/null || true
+          cp bin/"MTK Driver Setup.exe" pkg/bin/ 2>/dev/null || true
+
+      - name: Upload ${{ matrix.device }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.device }}-penumbra
+          path: pkg/
